@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>TiquiRifas CR — Sorteos Digitales Oficiales con JPS</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#ecfdf5',
+              400: '#34d399',
+              500: '#10b981',
+              600: '#059669',
+              700: '#047857',
+              gold: '#fbbf24',
+              goldHover: '#f59e0b'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    @keyframes pulse-subtle {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.9; transform: scale(1.02); }
+    }
+    .pulse-gold { animation: pulse-subtle 3s infinite ease-in-out; }
+    .ticket-btn {
+      aspect-ratio: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      transition: all 0.15s ease-in-out;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .ticket-btn:active { transform: scale(0.92); }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans pb-32">
+
+  <!-- Top Navigation & Brand -->
+  <header class="sticky top-0 z-40 bg-slate-900/90 backdrop-blur-md border-b border-slate-800">
+    <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center space-x-2">
+        <span class="text-2xl">🎟️</span>
+        <div>
+          <h1 class="text-lg font-black tracking-wider text-white flex items-center gap-1.5">
+            TIQUIRIFAS <span class="text-xs px-2 py-0.5 rounded-full bg-brand-500/20 text-brand-400 font-bold border border-brand-500/30">CR</span>
+          </h1>
+          <p class="text-[10px] text-slate-400 tracking-tight">Sorteos Legales en Combinación con JPS</p>
+        </div>
+      </div>
+      <div class="flex items-center space-x-2">
+        <button onclick="openVerifyModal()" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-1.5 rounded-lg border border-slate-700 flex items-center gap-1">
+          <i class="fa-solid fa-qrcode text-brand-400"></i> Ver Boleto
+        </button>
+        <button onclick="openAdminModal()" class="text-xs bg-slate-800/60 hover:bg-slate-700 text-slate-400 hover:text-white px-2 py-1.5 rounded-lg border border-slate-800">
+          <i class="fa-solid fa-lock"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="max-w-4xl mx-auto px-4 pt-4 space-y-5">
+
+    <!-- Hero Card Premio Activo -->
+    <div id="heroCard" class="relative overflow-hidden rounded-3xl bg-gradient-to-b from-slate-900 to-slate-950 border border-slate-800 shadow-2xl p-5 md:p-6">
+      
+      <!-- Sello JPS Oficial -->
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800/80">
+        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-semibold">
+          <i class="fa-solid fa-shield-halved"></i> Juega con el 1° Premio JPS
+        </div>
+        <div id="countdownBadge" class="text-xs font-mono font-bold text-emerald-400 bg-emerald-950/60 border border-emerald-500/30 px-3 py-1 rounded-full">
+          ⏳ Sorteo en Vivo
+        </div>
+      </div>
+
+      <!-- Titulo y Premio -->
+      <div class="pt-4 grid md:grid-cols-2 gap-5 items-center">
+        <div>
+          <span class="text-xs uppercase tracking-widest text-brand-400 font-extrabold">Premio Mayor Garantizado</span>
+          <h2 id="prizeName" class="text-2xl md:text-3xl font-black text-white mt-1 leading-tight">Cargando sorteo...</h2>
+          <p id="raffleDesc" class="text-xs text-slate-400 mt-2 line-clamp-2">Sorteo oficial con el Primer Premio de la Junta de Protección Social.</p>
+          
+          <!-- Metricas de venta -->
+          <div class="mt-4 pt-3 border-t border-slate-800/60 flex items-center justify-between text-xs">
+            <div>
+              <span class="text-slate-400 block">Valor por Número</span>
+              <span id="ticketPriceDisplay" class="text-xl font-black text-amber-400">₡10,000</span>
+            </div>
+            <div class="text-right">
+              <span class="text-slate-400 block">Disponibles</span>
+              <span id="availableTicketsCount" class="text-xl font-black text-emerald-400">-- / 100</span>
+            </div>
+          </div>
+
+          <!-- Barra de Progreso -->
+          <div class="mt-3">
+            <div class="flex justify-between text-[11px] text-slate-400 mb-1">
+              <span>Boletos Vendidos</span>
+              <span id="soldPercentText" class="font-bold text-emerald-400">0%</span>
+            </div>
+            <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden p-0.5">
+              <div id="progressBar" class="h-full bg-gradient-to-r from-emerald-500 to-amber-400 rounded-full transition-all duration-500" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Imagen del Premio -->
+        <div class="relative rounded-2xl overflow-hidden aspect-video md:aspect-square bg-slate-800 border border-slate-700/60 shadow-inner">
+          <img id="prizeImage" src="https://images.unsplash.com/photo-1558981403-c5f9899a28bc?auto=format&fit=crop&w=800&q=80" alt="Premio" class="w-full h-full object-cover">
+          <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-transparent to-transparent"></div>
+          <div class="absolute bottom-3 left-3 right-3 flex items-center justify-between text-xs bg-slate-900/80 backdrop-blur-md px-3 py-1.5 rounded-xl border border-slate-700">
+            <span class="text-slate-300 font-medium"><i class="fa-solid fa-calendar-check text-brand-400 mr-1"></i> <span id="drawDateText">Martes / Viernes 7:30 PM</span></span>
+            <span class="text-amber-400 font-bold">100 Números</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Guía de Estados de Números -->
+    <div class="flex items-center justify-around bg-slate-900/60 border border-slate-800 rounded-2xl p-2.5 text-xs text-slate-300">
+      <div class="flex items-center gap-1.5">
+        <span class="w-3.5 h-3.5 rounded-lg bg-emerald-500 border border-emerald-400"></span>
+        <span>Disponible</span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <span class="w-3.5 h-3.5 rounded-lg bg-amber-400 border border-amber-300"></span>
+        <span>Seleccionado</span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <span class="w-3.5 h-3.5 rounded-lg bg-slate-700 border border-slate-600"></span>
+        <span>En Reserva</span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <span class="w-3.5 h-3.5 rounded-lg bg-red-950/80 border border-red-800 text-red-500 flex items-center justify-center text-[10px] font-bold">✕</span>
+        <span>Vendido</span>
+      </div>
+    </div>
+
+    <!-- Selector de Números (Grilla 00 al 99) -->
+    <div class="bg-slate-900/80 border border-slate-800 rounded-3xl p-4 md:p-6">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h3 class="text-base font-bold text-white flex items-center gap-2">
+            <i class="fa-solid fa-hand-pointer text-amber-400"></i> Elige tus Números de la Suerte
+          </h3>
+          <p class="text-xs text-slate-400">Toca los números disponibles para apartarlos de inmediato.</p>
+        </div>
+        <button onclick="selectRandomAvailable()" class="text-xs bg-brand-500/10 hover:bg-brand-500/20 text-brand-400 font-bold px-3 py-1.5 rounded-xl border border-brand-500/30 flex items-center gap-1.5 transition-all">
+          <i class="fa-solid fa-dice"></i> Al Azar
+        </button>
+      </div>
+
+      <!-- Contenedor Grilla 10x10 -->
+      <div id="ticketsGrid" class="grid grid-cols-5 sm:grid-cols-10 gap-2">
+        <!-- Renderizado dinámico de 00 a 99 -->
+      </div>
+    </div>
+
+    <!-- Banner de Seguridad SINPE & Transparencia -->
+    <div class="rounded-2xl bg-slate-900/40 border border-slate-800/80 p-4 flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-400 flex items-center justify-center text-lg shrink-0">
+        <i class="fa-solid fa-handshake-angle"></i>
+      </div>
+      <div class="text-xs text-slate-300">
+        <strong class="text-white block font-semibold">100% Imparcial y Seguro</strong>
+        El número ganador lo define directamente la bolita oficial del sorteo de la JPS en transmisión en vivo. El comprobante digital con código QR se envía directamente a tu WhatsApp.
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Barra Flotante Inferior de Checkout (Aparece cuando hay selección) -->
+  <div id="checkoutBar" class="fixed bottom-0 inset-x-0 z-30 bg-slate-900/95 backdrop-blur-xl border-t border-slate-800 p-4 transform translate-y-full transition-transform duration-300 shadow-2xl">
+    <div class="max-w-4xl mx-auto flex items-center justify-between gap-4">
+      <div>
+        <div class="flex items-center gap-1.5">
+          <span id="selectedCountText" class="text-xs font-bold px-2 py-0.5 rounded-md bg-amber-400/20 text-amber-400 border border-amber-400/30">0 números</span>
+          <span class="text-xs text-slate-400">seleccionados</span>
+        </div>
+        <div class="text-xl font-black text-white mt-0.5" id="checkoutTotalText">₡0</div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="clearSelection()" class="text-xs text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-slate-700 bg-slate-800">
+          Borrar
+        </button>
+        <button onclick="openCheckoutModal()" class="px-5 py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-brand-600 hover:from-emerald-400 hover:to-brand-500 text-slate-950 font-black text-sm tracking-wide shadow-lg shadow-emerald-500/20 flex items-center gap-2 active:scale-95 transition-all">
+          <span>Apartar y Pagar SINPE</span>
+          <i class="fa-solid fa-arrow-right"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Checkout / Pago SINPE Móvil -->
+  <div id="checkoutModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center pb-2 border-b border-slate-800">
+        <h3 class="text-lg font-black text-white flex items-center gap-2">
+          <span>📲</span> Apartar con SINPE Móvil
+        </h3>
+        <button onclick="closeCheckoutModal()" class="text-slate-400 hover:text-white text-lg">✕</button>
+      </div>
+
+      <!-- Resumen de números elegidos -->
+      <div class="bg-slate-950 p-3 rounded-2xl border border-slate-800">
+        <span class="text-xs text-slate-400 block mb-1">Tus números seleccionados:</span>
+        <div id="modalSelectedNumbers" class="flex flex-wrap gap-1.5 font-mono font-bold text-sm text-amber-400"></div>
+        <div class="mt-2 pt-2 border-t border-slate-900 flex justify-between items-center text-xs">
+          <span class="text-slate-400">Total a pagar:</span>
+          <span id="modalTotalAmount" class="text-base font-black text-emerald-400">₡0</span>
+        </div>
+      </div>
+
+      <!-- Datos de SINPE Móvil para Transferir -->
+      <div class="bg-emerald-950/40 border border-emerald-500/30 p-4 rounded-2xl space-y-2">
+        <div class="flex justify-between items-center">
+          <span class="text-xs uppercase font-extrabold tracking-wider text-emerald-400">Datos Oficiales SINPE Móvil</span>
+          <span class="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full font-bold">Activo</span>
+        </div>
+        <div class="flex items-center justify-between bg-slate-950/80 p-2.5 rounded-xl border border-emerald-500/20">
+          <div>
+            <span class="text-[10px] text-slate-400 block">Número de Teléfono:</span>
+            <span id="sinpePhoneText" class="text-base font-mono font-black text-white">+506 8941-8680</span>
+          </div>
+          <button onclick="copySinpePhone()" class="px-2.5 py-1.5 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 text-xs font-bold rounded-lg border border-emerald-500/40">
+            <i class="fa-regular fa-copy"></i> Copiar
+          </button>
+        </div>
+        <div class="text-xs text-slate-300">
+          <span class="text-slate-400 block text-[10px]">Titular:</span>
+          <strong id="sinpeNameText" class="text-white">Santiago Delgado L.</strong> (BAC / BNCR)
+        </div>
+      </div>
+
+      <!-- Formulario de Contacto -->
+      <form id="reserveForm" onsubmit="handleReserveSubmit(event)" class="space-y-3 pt-1">
+        <div>
+          <label class="text-xs font-semibold text-slate-300 block mb-1">Nombre Completo *</label>
+          <input type="text" id="buyerName" required placeholder="Ej: Santiago Delgado" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-slate-300 block mb-1">Número de WhatsApp * (Para enviarte el boleto)</label>
+          <input type="tel" id="buyerPhone" required placeholder="Ej: 89418680" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-slate-300 block mb-1">Número de Comprobante / Referencia SINPE (Opcional si lo envías por WhatsApp)</label>
+          <input type="text" id="sinpeReference" placeholder="Ej: #12345678" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
+        </div>
+
+        <button type="submit" id="btnSubmitReservation" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-brand-600 hover:from-emerald-400 hover:to-brand-500 text-slate-950 font-black text-sm tracking-wide shadow-lg shadow-emerald-500/20 active:scale-95 transition-all mt-2">
+          Confirmar y Apartar Boletos
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Éxito / Boleto Digital Generado -->
+  <div id="successModal" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-md hidden flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-md w-full p-6 text-center space-y-4 shadow-2xl">
+      <div class="w-16 h-16 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-3xl mx-auto border border-emerald-500/40">
+        ✓
+      </div>
+      <h3 class="text-xl font-black text-white">¡Boletos Apartados con Éxito!</h3>
+      <p class="text-xs text-slate-300 leading-relaxed">
+        Tus números han quedado reservados temporalmente. Para completar y emitir tus boletos oficiales, envía tu comprobante por WhatsApp:
+      </p>
+
+      <div class="p-3 bg-slate-950 rounded-2xl border border-slate-800 text-left font-mono text-xs space-y-1">
+        <div class="text-slate-400">Números: <strong id="successNumbers" class="text-amber-400"></strong></div>
+        <div class="text-slate-400">Monto SINPE: <strong id="successAmount" class="text-emerald-400"></strong></div>
+        <div class="text-slate-400">A nombre de: <strong id="successClient" class="text-white"></strong></div>
+      </div>
+
+      <div class="pt-2 space-y-2">
+        <a id="btnWhatsAppConfirm" href="#" target="_blank" class="block w-full py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2">
+          <i class="fa-brands fa-whatsapp text-lg"></i> Enviar Comprobante por WhatsApp
+        </a>
+        <button onclick="closeSuccessModal()" class="w-full py-2.5 rounded-xl border border-slate-800 text-slate-400 hover:text-white text-xs">
+          Cerrar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Verificador de Boletos -->
+  <div id="verifyModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+      <div class="flex justify-between items-center pb-2 border-b border-slate-800">
+        <h3 class="text-base font-black text-white flex items-center gap-2">
+          <i class="fa-solid fa-qrcode text-emerald-400"></i> Consulta tu Boleto Digital
+        </h3>
+        <button onclick="closeVerifyModal()" class="text-slate-400 hover:text-white">✕</button>
+      </div>
+      <div>
+        <label class="text-xs text-slate-400 block mb-1">Ingresa el código único de tu boleto:</label>
+        <div class="flex gap-2">
+          <input type="text" id="ticketCodeInput" placeholder="Ej: 9F2B81AC01" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white font-mono uppercase focus:outline-none focus:border-emerald-500">
+          <button onclick="searchTicket()" class="px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-xl text-xs">
+            Buscar
+          </button>
+        </div>
+      </div>
+      <div id="ticketResultBox" class="hidden p-4 bg-slate-950 rounded-2xl border border-slate-800 text-xs space-y-2">
+        <!-- Render dinámico del boleto -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Admin Rápido -->
+  <div id="adminModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center pb-2 border-b border-slate-800">
+        <h3 class="text-base font-black text-white flex items-center gap-2">
+          <i class="fa-solid fa-user-shield text-amber-400"></i> Panel de Control Administrativo
+        </h3>
+        <button onclick="closeAdminModal()" class="text-slate-400 hover:text-white">✕</button>
+      </div>
+      
+      <div id="adminPinSection">
+        <label class="text-xs text-slate-400 block mb-1">Introduce el PIN de Administrador:</label>
+        <div class="flex gap-2">
+          <input type="password" id="adminPinInput" placeholder="PIN" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none">
+          <button onclick="loadAdminTickets()" class="px-4 py-2 bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold rounded-xl text-xs">
+            Acceder
+          </button>
+        </div>
+      </div>
+
+      <div id="adminPanelContent" class="hidden space-y-4">
+        <!-- Proclamar Ganador JPS -->
+        <div class="p-3 bg-amber-950/30 border border-amber-500/30 rounded-2xl space-y-2">
+          <span class="text-xs font-bold text-amber-400 block">🏆 Proclamar Ganador Oficial JPS</span>
+          <div class="flex gap-2">
+            <input type="text" id="winningNumberInput" maxlength="2" placeholder="N° Ganador (00-99)" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-sm text-white font-mono">
+            <button onclick="declareWinnerAdmin()" class="px-4 py-1.5 bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold rounded-xl text-xs whitespace-nowrap">
+              Proclamar
+            </button>
+          </div>
+        </div>
+
+        <!-- Lista de Boletos para Aprobar -->
+        <div>
+          <span class="text-xs font-bold text-slate-300 block mb-2">Boletos en Reserva / Pendientes SINPE:</span>
+          <div id="adminTicketsList" class="space-y-2 max-h-60 overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Script Lógica Frontend -->
+  <script>
+    let currentRaffle = null;
+    let allTickets = [];
+    let selectedNumbers = [];
+    let ticketPrice = 10000;
+    let sinpePhone = "+506 8941-8680";
+    let sinpeName = "Santiago Delgado L.";
+
+    async function loadRaffle() {
+      try {
+        const res = await fetch('/api/raffle');
+        const data = await res.json();
+        if (!data.ok) return;
+
+        currentRaffle = data.raffle;
+        allTickets = data.tickets;
+        ticketPrice = currentRaffle.ticket_price_crc;
+        sinpePhone = data.settings.sinpe_number || sinpePhone;
+        sinpeName = data.settings.sinpe_name || sinpeName;
+
+        // Render Hero
+        document.getElementById('prizeName').textContent = currentRaffle.prize_name;
+        document.getElementById('raffleDesc').textContent = currentRaffle.description;
+        document.getElementById('prizeImage').src = currentRaffle.prize_image;
+        document.getElementById('ticketPriceDisplay').textContent = `₡${ticketPrice.toLocaleString()}`;
+        document.getElementById('drawDateText').textContent = currentRaffle.draw_date;
+        document.getElementById('availableTicketsCount').textContent = `${data.stats.available} / ${data.stats.total}`;
+        document.getElementById('soldPercentText').textContent = `${data.stats.percent_sold}%`;
+        document.getElementById('progressBar').style.width = `${data.stats.percent_sold}%`;
+
+        document.getElementById('sinpePhoneText').textContent = sinpePhone;
+        document.getElementById('sinpeNameText').textContent = sinpeName;
+
+        renderGrid();
+      } catch (err) {
+        console.error("Error cargando rifa:", err);
+      }
+    }
+
+    function renderGrid() {
+      const grid = document.getElementById('ticketsGrid');
+      grid.innerHTML = '';
+
+      allTickets.forEach(t => {
+        const btn = document.createElement('button');
+        btn.id = `ticket-${t.number}`;
+        btn.className = 'ticket-btn rounded-xl border text-sm';
+        
+        const isSelected = selectedNumbers.includes(t.number);
+
+        if (t.status === 'sold') {
+          btn.className += ' bg-slate-900/60 border-slate-800/80 text-slate-600 cursor-not-allowed opacity-60';
+          btn.innerHTML = `<span class="line-through">${t.number}</span><span class="text-[9px] uppercase font-bold text-red-500/80">Vendido</span>`;
+          btn.disabled = true;
+        } else if (t.status === 'reserved' || t.status === 'pending_sinpe') {
+          btn.className += ' bg-slate-800/80 border-slate-700 text-amber-400/90 cursor-not-allowed';
+          btn.innerHTML = `<span>${t.number}</span><span class="text-[9px] text-slate-400">Apartado</span>`;
+          btn.disabled = true;
+        } else if (isSelected) {
+          btn.className += ' bg-amber-400 border-amber-300 text-slate-950 shadow-lg shadow-amber-400/30 scale-105 font-black';
+          btn.innerHTML = `<span>${t.number}</span><span class="text-[9px] font-bold">✓ Listo</span>`;
+          btn.onclick = () => toggleNumber(t.number);
+        } else {
+          btn.className += ' bg-emerald-950/40 hover:bg-emerald-900/60 border-emerald-500/40 text-emerald-300 hover:border-emerald-400';
+          btn.innerHTML = `<span>${t.number}</span><span class="text-[9px] text-emerald-500">Libre</span>`;
+          btn.onclick = () => toggleNumber(t.number);
+        }
+
+        grid.appendChild(btn);
+      });
+
+      updateCheckoutBar();
+    }
+
+    function toggleNumber(num) {
+      if (selectedNumbers.includes(num)) {
+        selectedNumbers = selectedNumbers.filter(n => n !== num);
+      } else {
+        selectedNumbers.push(num);
+      }
+      renderGrid();
+    }
+
+    function selectRandomAvailable() {
+      const available = allTickets.filter(t => t.status === 'available' && !selectedNumbers.includes(t.number));
+      if (available.length === 0) return alert("¡No hay números libres para seleccionar!");
+      const pick = available[Math.floor(Math.random() * available.length)];
+      selectedNumbers.push(pick.number);
+      renderGrid();
+    }
+
+    function clearSelection() {
+      selectedNumbers = [];
+      renderGrid();
+    }
+
+    function updateCheckoutBar() {
+      const bar = document.getElementById('checkoutBar');
+      const count = selectedNumbers.length;
+      if (count > 0) {
+        bar.classList.remove('translate-y-full');
+        document.getElementById('selectedCountText').textContent = `${count} ${count === 1 ? 'número' : 'números'}`;
+        const total = count * ticketPrice;
+        document.getElementById('checkoutTotalText').textContent = `₡${total.toLocaleString()}`;
+      } else {
+        bar.classList.add('translate-y-full');
+      }
+    }
+
+    function openCheckoutModal() {
+      if (selectedNumbers.length === 0) return;
+      const count = selectedNumbers.length;
+      const total = count * ticketPrice;
+
+      const container = document.getElementById('modalSelectedNumbers');
+      container.innerHTML = selectedNumbers.map(n => `<span class="px-2 py-0.5 rounded-lg bg-amber-400/20 border border-amber-400/40 font-bold">#${n}</span>`).join('');
+      document.getElementById('modalTotalAmount').textContent = `₡${total.toLocaleString()}`;
+      document.getElementById('checkoutModal').classList.remove('hidden');
+    }
+
+    function closeCheckoutModal() {
+      document.getElementById('checkoutModal').classList.add('hidden');
+    }
+
+    function copySinpePhone() {
+      navigator.clipboard.writeText("89418680");
+      alert("¡Número SINPE copiado: 89418680!");
+    }
+
+    async function handleReserveSubmit(e) {
+      e.preventDefault();
+      const name = document.getElementById('buyerName').value.trim();
+      const phone = document.getElementById('buyerPhone').value.trim();
+      const sinpeRef = document.getElementById('sinpeReference').value.trim();
+
+      const btn = document.getElementById('btnSubmitReservation');
+      btn.disabled = true;
+      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Apartando...`;
+
+      try {
+        const res = await fetch('/api/reserve', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            raffle_id: currentRaffle.id,
+            numbers: selectedNumbers,
+            buyer_name: name,
+            buyer_phone: phone,
+            sinpe_reference: sinpeRef
+          })
+        });
+
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Error al apartar");
+
+        closeCheckoutModal();
+
+        // Mostrar Modal de Exito
+        document.getElementById('successNumbers').textContent = selectedNumbers.map(n => `#${n}`).join(', ');
+        document.getElementById('successAmount').textContent = `₡${(selectedNumbers.length * ticketPrice).toLocaleString()}`;
+        document.getElementById('successClient').textContent = name;
+
+        // Construir enlace WhatsApp con mensaje pre-redactado
+        const total = selectedNumbers.length * ticketPrice;
+        const msg = encodeURIComponent(`Hola Santiago, acabo de apartar los números [${selectedNumbers.join(', ')}] para el sorteo de ${currentRaffle.prize_name}. Total: ₡${total.toLocaleString()}. A nombre de: ${name}. Adjunto mi comprobante SINPE:`);
+        document.getElementById('btnWhatsAppConfirm').href = `https://wa.me/50689418680?text=${msg}`;
+
+        document.getElementById('successModal').classList.remove('hidden');
+        selectedNumbers = [];
+        loadRaffle();
+      } catch (err) {
+        alert("Error: " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Confirmar y Apartar Boletos";
+      }
+    }
+
+    function closeSuccessModal() {
+      document.getElementById('successModal').classList.add('hidden');
+    }
+
+    function openVerifyModal() { document.getElementById('verifyModal').classList.remove('hidden'); }
+    function closeVerifyModal() { document.getElementById('verifyModal').classList.add('hidden'); }
+
+    async function searchTicket() {
+      const code = document.getElementById('ticketCodeInput').value.trim();
+      if (!code) return;
+      try {
+        const res = await fetch(`/api/ticket/${code}`);
+        const data = await res.json();
+        const box = document.getElementById('ticketResultBox');
+        box.classList.remove('hidden');
+
+        if (!res.ok) {
+          box.innerHTML = `<span class="text-red-400">❌ Boleto no encontrado o código incorrecto.</span>`;
+          return;
+        }
+
+        const t = data.ticket;
+        box.innerHTML = `
+          <div class="border-b border-slate-800 pb-2 flex justify-between items-center">
+            <span class="text-emerald-400 font-bold uppercase text-[10px]">Boleto Digital Verificado ✓</span>
+            <span class="font-mono text-slate-400">#${t.ticket_code}</span>
+          </div>
+          <div class="text-sm font-black text-white">Número Oficial: <span class="text-amber-400 text-lg">#${t.number}</span></div>
+          <div class="text-slate-300">Premio: <strong>${t.prize_name}</strong></div>
+          <div class="text-slate-400">Titular: <strong>${t.buyer_name}</strong></div>
+          <div class="text-slate-400">Estado: <span class="text-emerald-400 font-bold uppercase">${t.status}</span></div>
+        `;
+      } catch (err) {
+        alert("Error al verificar boleto");
+      }
+    }
+
+    function openAdminModal() { document.getElementById('adminModal').classList.remove('hidden'); }
+    function closeAdminModal() { document.getElementById('adminModal').classList.add('hidden'); }
+
+    async function loadAdminTickets() {
+      const pin = document.getElementById('adminPinInput').value;
+      try {
+        const res = await fetch(`/api/admin/tickets?pin=${pin}`);
+        const data = await res.json();
+        if (!res.ok) return alert(data.detail || "PIN incorrecto");
+
+        document.getElementById('adminPinSection').classList.add('hidden');
+        document.getElementById('adminPanelContent').classList.remove('hidden');
+
+        const list = document.getElementById('adminTicketsList');
+        const pending = data.tickets.filter(t => t.status === 'reserved' || t.status === 'pending_sinpe');
+
+        if (pending.length === 0) {
+          list.innerHTML = `<p class="text-slate-500 text-xs py-2">No hay boletos pendientes de aprobación.</p>`;
+          return;
+        }
+
+        list.innerHTML = pending.map(t => `
+          <div class="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex items-center justify-between text-xs">
+            <div>
+              <span class="font-black text-amber-400 text-sm">#${t.number}</span>
+              <span class="text-white block font-bold">${t.buyer_name || 'Sin nombre'} (${t.buyer_phone || ''})</span>
+              <span class="text-slate-400 text-[10px]">SINPE: ${t.sinpe_reference || 'Pendiente'}</span>
+            </div>
+            <div class="flex gap-1.5">
+              <button onclick="approveTicket(${t.id})" class="px-2.5 py-1 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-lg text-xs">Aprobar</button>
+              <button onclick="releaseTicket(${t.id})" class="px-2 py-1 bg-red-950 text-red-400 border border-red-800 rounded-lg text-xs">Liberar</button>
+            </div>
+          </div>
+        `).join('');
+      } catch (err) {
+        alert("Error cargando boletos admin");
+      }
+    }
+
+    async function approveTicket(id) {
+      const pin = document.getElementById('adminPinInput').value;
+      const res = await fetch('/api/admin/ticket/approve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ticket_id: id, admin_pin: pin })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        alert(data.message);
+        loadAdminTickets();
+        loadRaffle();
+      } else alert(data.detail);
+    }
+
+    async function releaseTicket(id) {
+      const pin = document.getElementById('adminPinInput').value;
+      const res = await fetch('/api/admin/ticket/release', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ticket_id: id, admin_pin: pin })
+      });
+      if (res.ok) {
+        loadAdminTickets();
+        loadRaffle();
+      }
+    }
+
+    async function declareWinnerAdmin() {
+      const num = document.getElementById('winningNumberInput').value.trim();
+      const pin = document.getElementById('adminPinInput').value;
+      if (!num) return alert("Escribe el número ganador");
+      if (!confirm(`¿Confirmas que el número ganador oficial JPS es el #${num}?`)) return;
+
+      const res = await fetch('/api/admin/draw/declare-winner', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ raffle_id: currentRaffle.id, winning_number: num, admin_pin: pin })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        alert(`🏆 ¡Ganador proclamado con éxito!\nNúmero: #${data.winning_number}\nGanador: ${data.winner_name}`);
+        closeAdminModal();
+        loadRaffle();
+      } else alert(data.detail);
+    }
+
+    // Inicializar al cargar
+    loadRaffle();
+  </script>
+<!-- AuraFlow Source Code Protection -->
+<script id="aura-source-guard">
+(function(){
+  document.addEventListener('contextmenu',function(e){
+    if(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'))return;
+    e.preventDefault();
+  },{capture:true});
+  document.addEventListener('keydown',function(e){
+    var k=e.key?e.key.toUpperCase():'';
+    var c=e.ctrlKey||e.metaKey;
+    if(e.keyCode===123||k==='F12'||(c&&e.shiftKey&&(k==='I'||k==='J'||k==='C'))||(c&&(k==='U'||k==='S'))){
+      e.preventDefault();e.stopPropagation();return false;
+    }
+  },{capture:true});
+  document.addEventListener('dragstart',function(e){if(e.target&&e.target.tagName==='IMG')e.preventDefault();});
+})();
+</script>
+</body>
+</html>

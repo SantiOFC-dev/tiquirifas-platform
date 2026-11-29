@@ -1,0 +1,14 @@
+node_modules/
+.env
+*.env
+*.db
+*.sqlite
+*.sqlite3
+__pycache__/
+*.pyc
+*.bak*
+*.log
+repomix-output.xml
+dist/
+build/
+.seen_bans.json
